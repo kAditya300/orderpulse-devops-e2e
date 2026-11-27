@@ -1,0 +1,22 @@
+# --- Stage 1: Builder ---
+FROM python:3.12-slim AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev && rm -rf /var/lib/apt/lists/*
+COPY app/worker/requirements.txt .
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
+
+# --- Stage 2: Runtime ---
+FROM python:3.12-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --shell /bin/bash appuser
+
+COPY --from=builder /build/wheels /wheels
+RUN pip install --no-cache /wheels/* && rm -rf /wheels
+
+# Worker shares database.py and models.py from app/api
+COPY app/api/database.py app/api/models.py /app/api/
+COPY app/worker/worker.py /app/worker/
+USER appuser
+
+CMD ["python", "/app/worker/worker.py"]
