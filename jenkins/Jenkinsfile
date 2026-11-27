@@ -1,0 +1,83 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_USER     = "kaditya300"
+        API_IMAGE       = "${DOCKER_USER}/orderpulse-api"
+        WORKER_IMAGE    = "${DOCKER_USER}/orderpulse-worker"
+        IMAGE_TAG       = "build-${BUILD_NUMBER}"
+        KUBECONFIG      = "/Users/neomacbook/.kube/config"
+        APP_URL         = "http://192.168.1.4:8080"
+    }
+
+    stages {
+        stage('1. Checkout Code') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('2. Unit Tests (Pytest)') {
+            steps {
+                sh '''
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install --quiet -r app/api/requirements.txt pytest httpx
+                    pytest -v app/tests/
+                '''
+            }
+        }
+
+        stage('3. Build Local Images for Scanning') {
+            steps {
+                sh '''
+                    docker build -f docker/Dockerfile.api -t ${API_IMAGE}:${IMAGE_TAG} .
+                    docker build -f docker/Dockerfile.worker -t ${WORKER_IMAGE}:${IMAGE_TAG} .
+                '''
+            }
+        }
+
+        stage('4. Security Scan (Trivy)') {
+            steps {
+                sh '''
+                    trivy image --exit-code 1 --severity CRITICAL --no-progress ${API_IMAGE}:${IMAGE_TAG}
+                    trivy image --exit-code 1 --severity CRITICAL --no-progress ${WORKER_IMAGE}:${IMAGE_TAG}
+                '''
+            }
+        }
+
+        stage('5. Multi-Arch Push to DockerHub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DOCKER_HUB_USER', passwordVariable: 'DOCKER_HUB_PASS')]) {
+                    sh '''
+                        echo "$DOCKER_HUB_PASS" | docker login -u "$DOCKER_HUB_USER" --password-stdin
+                        docker buildx create --name multiarch-builder --use 2>/dev/null || docker buildx use multiarch-builder
+                        docker buildx build --platform linux/arm64,linux/amd64 -f docker/Dockerfile.api -t ${API_IMAGE}:${IMAGE_TAG} -t ${API_IMAGE}:latest --push .
+                        docker buildx build --platform linux/arm64,linux/amd64 -f docker/Dockerfile.worker -t ${WORKER_IMAGE}:${IMAGE_TAG} -t ${WORKER_IMAGE}:latest --push .
+                    '''
+                }
+            }
+        }
+
+        stage('6. Deploy to Mac Mini K8s & Smoke Test') {
+            steps {
+                sh '''
+                    kubectl set image deployment/order-api order-api=${API_IMAGE}:${IMAGE_TAG} -n orderpulse
+                    kubectl set image deployment/inventory-worker inventory-worker=${WORKER_IMAGE}:${IMAGE_TAG} -n orderpulse
+                    kubectl rollout status deployment/order-api -n orderpulse --timeout=90s
+                    kubectl rollout status deployment/inventory-worker -n orderpulse --timeout=90s
+                    curl -sf ${APP_URL}/readyz
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker image prune -f || true'
+        }
+        success {
+            echo "Deployment ${IMAGE_TAG} verified live on Mac Mini cluster!"
+        }
+    }
+}

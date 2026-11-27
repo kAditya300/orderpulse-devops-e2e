@@ -19,8 +19,8 @@ spec:
     spec:
       containers:
         - name: order-api
-          image: orderpulse-api:v1
-          imagePullPolicy: IfNotPresent
+          image: kaditya300/orderpulse-api:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           envFrom:
@@ -77,8 +77,8 @@ spec:
     spec:
       containers:
         - name: inventory-worker
-          image: orderpulse-worker:v1
-          imagePullPolicy: IfNotPresent
+          image: kaditya300/orderpulse-worker:latest
+          imagePullPolicy: Always
           envFrom:
             - secretRef:
                 name: orderpulse-secrets
