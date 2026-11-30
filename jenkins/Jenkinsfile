@@ -6,6 +6,7 @@ pipeline {
         API_IMAGE       = "${DOCKER_USER}/orderpulse-api"
         WORKER_IMAGE    = "${DOCKER_USER}/orderpulse-worker"
         IMAGE_TAG       = "build-${BUILD_NUMBER}"
+        DOCKER_HOST     = "unix:///Users/neomacbook/.colima/default/docker.sock"
         KUBECONFIG      = "/Users/neomacbook/.kube/config"
         APP_URL         = "http://192.168.1.4:8080"
     }
