@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orderpulse-config
+  namespace: orderpulse
+data:
+  REDIS_URL: "redis://redis-svc:6379/0"

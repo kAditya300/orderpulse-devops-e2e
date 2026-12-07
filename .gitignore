@@ -8,3 +8,10 @@ venv/
 *.tfstate.*
 .terraform/
 .DS_Store
+
+# Ignore Terraform state, secrets & local DB dumps
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+*.sql
