@@ -48,6 +48,8 @@ To eliminate resource contention on 8GB edge hardware, control-plane tooling and
    └─────────────────────────────────────────────────────┘
 
 
+```
+
 ---
 
 ## Live Cloud Migration & Observability Proof
